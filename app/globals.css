@@ -27,3 +27,21 @@ button{cursor:pointer}
 .align-options{display:flex;gap:6px}
 .align-options button{width:34px;height:30px;padding:0}
 .align-options button.chosen{border-color:#b18a66;color:#e1c09f;background:#30271f}
+
+
+/* Independent image layers and mixed layer stack */
+.hidden-file-input{display:none}
+.canvas-image-layer{position:absolute;display:block;padding:0;margin:0;overflow:hidden;background:#211e19;cursor:pointer;box-shadow:0 8px 28px #0007;outline:1px solid transparent;transition:outline-color .15s,box-shadow .15s}
+.canvas-image-layer img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.canvas-image-layer.image-selected{outline:1px dashed #f0c99f;outline-offset:3px;box-shadow:0 8px 32px #0009}
+.image-layer-tag{position:absolute;left:5px;bottom:5px;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:3px;background:#15130fbb;color:#fff;font-size:7px;letter-spacing:.04em;opacity:0;transition:opacity .15s}
+.canvas-image-layer.image-selected .image-layer-tag,.canvas-image-layer:hover .image-layer-tag{opacity:1}
+.layer-stack{margin-top:18px;padding:10px;background:#201f1b;border:1px solid #39362f;border-radius:7px}
+.layer-stack .control-title{margin-bottom:8px}
+.stack-row{width:100%;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#c7c0b4;text-align:left;font-size:9px}
+.stack-row>span{width:22px;height:22px;display:grid;place-items:center;background:#302a23;border-radius:4px;color:#d1aa84}
+.stack-row small{margin-left:auto;color:#777168;font-size:7px;text-transform:uppercase;letter-spacing:.08em}
+.stack-row.chosen{background:#30271f;border-color:#87694b;color:#f0dfcd}
+.text-control{width:100%;height:34px;background:#22221e;border:1px solid #3b3932;border-radius:6px;color:#e8e1d7;padding:8px;font-size:10px;outline:none}
+.upload-error{padding:9px;border:1px solid #875b50;background:#35231f;color:#e6b5a7;border-radius:6px;font-size:9px;line-height:1.5}
+@media(max-width:760px){.layer-actions{flex-wrap:wrap}.layer-stack{margin-top:16px}.canvas-image-layer.image-selected{outline-offset:2px}}
