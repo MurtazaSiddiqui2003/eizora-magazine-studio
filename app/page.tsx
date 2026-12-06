@@ -15,7 +15,7 @@ type TextLayer = {
 };
 type ImageLayer = {
   id: string; name: string; src: string; x: number; y: number;
-  width: number; height: number; brightness: number; contrast: number;
+  width: number; height: number; zoom: number; cropX: number; cropY: number; brightness: number; contrast: number;
   saturation: number; opacity: number; radius: number; border: string;
   visible: boolean;
 };
@@ -69,7 +69,7 @@ export default function Home() {
   };
   const addImage = (src: string, name: string) => {
     const id = "image-" + Date.now();
-    const layer: ImageLayer = { id, name, src, x: 50, y: 48, width: 43, height: 30, brightness: 100, contrast: 100, saturation: 100, opacity: 100, radius: 2, border: "none", visible: true };
+    const layer: ImageLayer = { id, name, src, x: 50, y: 48, width: 43, height: 30, zoom: 100, cropX: 50, cropY: 50, brightness: 100, contrast: 100, saturation: 100, opacity: 100, radius: 2, border: "none", visible: true };
     setPages(old => old.map((p, i) => i === active ? { ...p, images: [...p.images, layer] } : p));
     setSelection({ type: "image", id });
     setUploadError("");
@@ -163,7 +163,7 @@ export default function Home() {
           <div className="page-stage">
             <div className={"magazine-page " + borderClass} style={{ backgroundImage: "linear-gradient(180deg, rgba(13,13,13,.04) 10%, rgba(13,13,13,.12) 35%, rgba(13,13,13,.84) 100%), url(" + page.image + ")" }}>
               <div className="page-topline"><span>THE PERSONAL EDITION</span><span>VOL. 01 — 2026</span></div>
-              {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span></button>)}
+              {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false} style={{ transform: "scale(" + layer.zoom / 100 + ")", objectPosition: layer.cropX + "% " + layer.cropY + "%" }}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span></button>)}
               <div className="cover-copy">
                 <div className="cover-kicker" style={{ color: accent }}>A COLLECTION, JUST FOR YOU</div>
                 {page.layers.map(layer => <textarea key={layer.id} aria-label={layer.name} className={"canvas-text-layer " + (selection.type === "text" && selection.id === layer.id ? "text-selected" : "")} value={layer.content} onFocus={() => setSelection({ type: "text", id: layer.id })} onChange={e => updateText(layer.id, { content: e.target.value })} style={{ fontFamily: layer.font, fontSize: layer.size, color: layer.color, fontWeight: layer.weight, lineHeight: layer.lineHeight, letterSpacing: layer.letterSpacing + "em", textAlign: layer.align, opacity: layer.opacity }} />}
@@ -192,6 +192,9 @@ export default function Home() {
               <div className="control-group"><div className="control-title"><label>POSITION · VERTICAL</label><b>{selectedImage.y}%</b></div><input type="range" min="0" max="100" value={selectedImage.y} onChange={e => updateSelectedImage({ y: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>WIDTH</label><b>{selectedImage.width}%</b></div><input type="range" min="10" max="95" value={selectedImage.width} onChange={e => updateSelectedImage({ width: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>HEIGHT</label><b>{selectedImage.height}%</b></div><input type="range" min="8" max="85" value={selectedImage.height} onChange={e => updateSelectedImage({ height: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>PHOTO ZOOM</label><b>{selectedImage.zoom}%</b></div><input type="range" min="100" max="250" value={selectedImage.zoom} onChange={e => updateSelectedImage({ zoom: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>CROP · HORIZONTAL</label><b>{selectedImage.cropX}%</b></div><input type="range" min="0" max="100" value={selectedImage.cropX} onChange={e => updateSelectedImage({ cropX: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>CROP · VERTICAL</label><b>{selectedImage.cropY}%</b></div><input type="range" min="0" max="100" value={selectedImage.cropY} onChange={e => updateSelectedImage({ cropY: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>BRIGHTNESS</label><b>{selectedImage.brightness}%</b></div><input type="range" min="0" max="200" value={selectedImage.brightness} onChange={e => updateSelectedImage({ brightness: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>CONTRAST</label><b>{selectedImage.contrast}%</b></div><input type="range" min="0" max="200" value={selectedImage.contrast} onChange={e => updateSelectedImage({ contrast: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>SATURATION</label><b>{selectedImage.saturation}%</b></div><input type="range" min="0" max="200" value={selectedImage.saturation} onChange={e => updateSelectedImage({ saturation: Number(e.target.value) })}/></div>
