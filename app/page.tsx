@@ -19,7 +19,8 @@ type ImageLayer = {
   saturation: number; opacity: number; radius: number; border: string;
   visible: boolean;
 };
-type PageItem = { id: number; label: string; image: string; kind: string; layers: TextLayer[]; images: ImageLayer[] };
+type PageBackground = { src: string; zoom: number; x: number; y: number; brightness: number; overlay: number };
+type PageItem = { id: number; label: string; image: string; kind: string; background: PageBackground; layers: TextLayer[]; images: ImageLayer[] };
 type Selection = { type: "text" | "image"; id: string };
 
 const makeLayer = (id: string, name: string, content: string, size: number, font: string, color: string): TextLayer => ({
@@ -27,7 +28,7 @@ const makeLayer = (id: string, name: string, content: string, size: number, font
   letterSpacing: -0.03, align: "left", opacity: 1
 });
 const makePage = (id: number, label: string, image: string, kind: string, title: string, subtitle: string): PageItem => ({
-  id, label, image, kind, images: [], layers: [
+  id, label, image, kind, background: { src: image, zoom: 100, x: 50, y: 28, brightness: 100, overlay: 24 }, images: [], layers: [
     makeLayer(label.toLowerCase().replaceAll(" ", "-") + "-title", "Headline", title, 54, "Playfair Display", "#f7f1e9"),
     makeLayer(label.toLowerCase().replaceAll(" ", "-") + "-subtitle", "Supporting text", subtitle, 13, "DM Sans", "#eee4d8")
   ]
@@ -51,6 +52,7 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(true);
   const [uploadError, setUploadError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const backgroundInput = useRef<HTMLInputElement>(null);
   const pointerRef = useRef<{ id: string; mode: "drag" | "resize"; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null);
   const page = pages[active];
   const selectedText = selection.type === "text" ? page.layers.find(layer => layer.id === selection.id) : undefined;
@@ -59,6 +61,7 @@ export default function Home() {
 
   const updateText = (id: string, patch: Partial<TextLayer>) => setPages(old => old.map((p, i) => i === active ? { ...p, layers: p.layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer) } : p));
   const updateImage = (id: string, patch: Partial<ImageLayer>) => setPages(old => old.map((p, i) => i === active ? { ...p, images: p.images.map(layer => layer.id === id ? { ...layer, ...patch } : layer) } : p));
+  const updateBackground = (patch: Partial<PageBackground>) => setPages(old => old.map((p, i) => i === active ? { ...p, background: { ...p.background, ...patch } } : p));
   const updateSelectedText = (patch: Partial<TextLayer>) => selectedText && updateText(selectedText.id, patch);
   const updateSelectedImage = (patch: Partial<ImageLayer>) => selectedImage && updateImage(selectedImage.id, patch);
 
@@ -75,6 +78,18 @@ export default function Home() {
     setSelection({ type: "image", id });
     setUploadError("");
   };
+  const handleBackgroundUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setUploadError("Please choose an image file for the background."); return; }
+    if (file.size > 8 * 1024 * 1024) { setUploadError("That image is over 8 MB. Please choose a smaller file."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === "string") { updateBackground({ src: reader.result, zoom: 100, x: 50, y: 50, brightness: 100 }); setUploadError(""); } };
+    reader.onerror = () => setUploadError("This background image could not be read. Please try another file.");
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+  const restoreBackground = () => updateBackground({ src: page.image, zoom: 100, x: 50, y: 28, brightness: 100, overlay: 24 });
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -169,6 +184,7 @@ export default function Home() {
           <button className="rail-item" onClick={addText}><Type size={18}/><span>Add text</span></button>
           <button className="rail-item" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/><span>Upload</span></button>
           <input ref={fileInput} className="hidden-file-input" type="file" accept="image/*" onChange={handleUpload}/>
+          <input ref={backgroundInput} className="hidden-file-input" type="file" accept="image/*" onChange={handleBackgroundUpload}/>
           <div className="rail-bottom"><span className="rail-item"><Settings2 size={18}/><span>Project</span></span></div>
         </aside>
 
@@ -182,7 +198,9 @@ export default function Home() {
         <section className="canvas-area">
           <div className="canvas-toolbar"><div className="crumb">Magazine <ArrowRight size={12}/> <strong>{page.label}</strong></div><div className="canvas-tools"><span>Fit</span><i/><button onClick={() => changePage(Math.max(0, active - 1))}><ArrowLeft size={15}/></button><span>{active + 1} / {pages.length}</span><button onClick={() => changePage((active + 1) % pages.length)}><ArrowRight size={15}/></button></div></div>
           <div className="page-stage">
-            <div className={"magazine-page " + borderClass} style={{ backgroundImage: "linear-gradient(180deg, rgba(13,13,13,.04) 10%, rgba(13,13,13,.12) 35%, rgba(13,13,13,.84) 100%), url(" + page.image + ")" }}>
+            <div className={"magazine-page " + borderClass} style={{ backgroundColor: "#26221d" }}>
+              <div className="page-background" style={{ backgroundImage: "url(" + page.background.src + ")", backgroundPosition: page.background.x + "% " + page.background.y + "%", transform: "scale(" + page.background.zoom / 100 + ")", filter: "brightness(" + page.background.brightness + "%)" }}/>
+              <div className="page-background-overlay" style={{ background: "linear-gradient(180deg, rgba(13,13,13," + page.background.overlay / 100 * 0.35 + ") 0%, rgba(13,13,13," + page.background.overlay / 100 * 0.55 + ") 42%, rgba(13,13,13," + Math.min(0.95, page.background.overlay / 100 + 0.25) + ") 100%)" }}/>
               <div className="page-topline"><span>THE PERSONAL EDITION</span><span>VOL. 01 — 2026</span></div>
               {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onPointerDown={e => startImagePointer(e, layer, "drag")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false} style={{ transform: "scale(" + layer.zoom / 100 + ")", objectPosition: layer.cropX + "% " + layer.cropY + "%" }}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span>{selection.type === "image" && selection.id === layer.id && <span className="image-resize-handle" aria-label="Resize image" onPointerDown={e => startImagePointer(e, layer, "resize")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }}/>}</button>)}
               <div className="cover-copy">
@@ -202,6 +220,16 @@ export default function Home() {
           {showSettings && <div className="inspector-content">
             <div className="selected-layer"><div className="layer-icon">{selectedImage ? <ImageIcon size={15}/> : <Type size={15}/>}</div><div><strong>{selectedImage?.name ?? selectedText?.name ?? "Text layer"}</strong><small>{selectedImage ? "Independent photo layer" : "Independent text layer"} · Page {active + 1}</small></div><span className="layer-status">SELECTED</span></div>
             <div className="layer-actions"><button onClick={addText}><Plus size={13}/> Text</button><button onClick={() => fileInput.current?.click()}><Upload size={13}/> Photo</button><button onClick={duplicateSelected}><Copy size={13}/> Duplicate</button><button onClick={deleteSelected} disabled={!selectedImage && page.layers.length <= 1}><Trash2 size={13}/> Delete</button></div>
+
+            <div className="background-controls">
+              <div className="control-title"><label>PAGE BACKGROUND</label><span>THIS PAGE ONLY</span></div>
+              <div className="background-actions"><button onClick={() => backgroundInput.current?.click()}><Upload size={13}/> Replace image</button><button onClick={restoreBackground}>Restore original</button></div>
+              <div className="control-group"><div className="control-title"><label>BACKGROUND ZOOM</label><b>{page.background.zoom}%</b></div><input type="range" min="100" max="220" value={page.background.zoom} onChange={e => updateBackground({ zoom: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>HORIZONTAL POSITION</label><b>{page.background.x}%</b></div><input type="range" min="0" max="100" value={page.background.x} onChange={e => updateBackground({ x: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>VERTICAL POSITION</label><b>{page.background.y}%</b></div><input type="range" min="0" max="100" value={page.background.y} onChange={e => updateBackground({ y: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>BRIGHTNESS</label><b>{page.background.brightness}%</b></div><input type="range" min="40" max="160" value={page.background.brightness} onChange={e => updateBackground({ brightness: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>DARK OVERLAY</label><b>{page.background.overlay}%</b></div><input type="range" min="0" max="90" value={page.background.overlay} onChange={e => updateBackground({ overlay: Number(e.target.value) })}/></div>
+            </div>
 
             <div className="layer-stack"><div className="control-title"><label>PAGE LAYERS</label><span>{page.layers.length + page.images.length} TOTAL</span></div>
               {[...page.images.map(layer => ({ type: "image" as const, id: layer.id, name: layer.name })), ...page.layers.map(layer => ({ type: "text" as const, id: layer.id, name: layer.name }))].map(layer => <button key={layer.id} className={"stack-row " + (selection.id === layer.id ? "chosen" : "")} onClick={() => setSelection({ type: layer.type, id: layer.id })}><span>{layer.type === "image" ? <ImageIcon size={12}/> : <Type size={12}/>}</span>{layer.name}<small>{layer.type}</small></button>)}
