@@ -27,7 +27,7 @@ type Selection = { type: "text" | "image"; id: string };
 
 const makeLayer = (id: string, name: string, content: string, size: number, font: string, color: string): TextLayer => ({
   id, name, content, size, font, color, weight: 500, lineHeight: 1.05,
-  letterSpacing: -0.03, align: "left", opacity: 1, x: 8, y: size > 30 ? 53 : 77, width: 84, height: size > 30 ? 24 : 13, rotation: 0
+  letterSpacing: -0.03, align: "left", opacity: 1, x: 8, y: size > 30 ? 50 : 75, width: 84, height: size > 30 ? 24 : 11, rotation: 0
 });
 const makePage = (id: number, label: string, image: string, kind: string, title: string, subtitle: string): PageItem => ({
   id, label, image, kind, background: { src: image, zoom: 100, x: 50, y: 28, brightness: 100, overlay: 24 }, split: { enabled: false, direction: "vertical", ratio: 50, gap: 8, dividerColor: "#f7f1e9" }, images: [], layers: [
