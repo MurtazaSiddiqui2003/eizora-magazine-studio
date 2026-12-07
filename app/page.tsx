@@ -51,6 +51,7 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(true);
   const [uploadError, setUploadError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const pointerRef = useRef<{ id: string; mode: "drag" | "resize"; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null);
   const page = pages[active];
   const selectedText = selection.type === "text" ? page.layers.find(layer => layer.id === selection.id) : undefined;
   const selectedImage = selection.type === "image" ? page.images.find(layer => layer.id === selection.id) : undefined;
@@ -123,8 +124,28 @@ export default function Home() {
     const next = makePage(id, "New page", "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1000&q=90", "story", "A new chapter", "Add your words here.");
     setPages(old => [...old, next]);
     setActive(pages.length);
-    setSelection({ type: "text", id: "new-page-" + id });
-    next.layers[0].id = "new-page-" + id;
+    const titleId = "new-page-" + id;
+    next.layers[0] = { ...next.layers[0], id: titleId };
+    setSelection({ type: "text", id: titleId });
+  };
+  const startImagePointer = (event: React.PointerEvent<HTMLElement>, layer: ImageLayer, mode: "drag" | "resize") => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointerRef.current = { id: layer.id, mode, startX: event.clientX, startY: event.clientY, x: layer.x, y: layer.y, width: layer.width, height: layer.height };
+    setSelection({ type: "image", id: layer.id });
+  };
+  const moveImagePointer = (event: React.PointerEvent<HTMLElement>) => {
+    const start = pointerRef.current;
+    if (!start) return;
+    const pageRect = event.currentTarget.closest(".magazine-page")?.getBoundingClientRect();
+    if (!pageRect) return;
+    const dx = ((event.clientX - start.startX) / pageRect.width) * 100;
+    const dy = ((event.clientY - start.startY) / pageRect.height) * 100;
+    if (start.mode === "drag") {
+      updateImage(start.id, { x: Math.max(0, Math.min(100 - start.width, start.x + dx)), y: Math.max(0, Math.min(100 - start.height, start.y + dy)) });
+    } else {
+      updateImage(start.id, { width: Math.max(10, Math.min(95, start.width + dx)), height: Math.max(8, Math.min(85, start.height + dy)) });
+    }
   };
   const changePage = (index: number) => {
     const next = pages[index];
@@ -163,7 +184,7 @@ export default function Home() {
           <div className="page-stage">
             <div className={"magazine-page " + borderClass} style={{ backgroundImage: "linear-gradient(180deg, rgba(13,13,13,.04) 10%, rgba(13,13,13,.12) 35%, rgba(13,13,13,.84) 100%), url(" + page.image + ")" }}>
               <div className="page-topline"><span>THE PERSONAL EDITION</span><span>VOL. 01 — 2026</span></div>
-              {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false} style={{ transform: "scale(" + layer.zoom / 100 + ")", objectPosition: layer.cropX + "% " + layer.cropY + "%" }}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span></button>)}
+              {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onPointerDown={e => startImagePointer(e, layer, "drag")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false} style={{ transform: "scale(" + layer.zoom / 100 + ")", objectPosition: layer.cropX + "% " + layer.cropY + "%" }}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span>{selection.type === "image" && selection.id === layer.id && <span className="image-resize-handle" aria-label="Resize image" onPointerDown={e => startImagePointer(e, layer, "resize")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }}/>}</button>)}
               <div className="cover-copy">
                 <div className="cover-kicker" style={{ color: accent }}>A COLLECTION, JUST FOR YOU</div>
                 {page.layers.map(layer => <textarea key={layer.id} aria-label={layer.name} className={"canvas-text-layer " + (selection.type === "text" && selection.id === layer.id ? "text-selected" : "")} value={layer.content} onFocus={() => setSelection({ type: "text", id: layer.id })} onChange={e => updateText(layer.id, { content: e.target.value })} style={{ fontFamily: layer.font, fontSize: layer.size, color: layer.color, fontWeight: layer.weight, lineHeight: layer.lineHeight, letterSpacing: layer.letterSpacing + "em", textAlign: layer.align, opacity: layer.opacity }} />)}
