@@ -190,7 +190,7 @@ export default function Home() {
 
         <section className="pages-panel">
           <div className="panel-heading"><div><span className="eyebrow">YOUR PUBLICATION</span><h2>Pages <span>{pages.length}</span></h2></div><button className="small-add" onClick={addPage}><Plus size={15}/></button></div>
-          <div className="page-list">{pages.map((p, i) => <button key={p.id} onClick={() => changePage(i)} className={"page-thumb " + (active === i ? "selected" : "")}><div className="thumb-image" style={{ backgroundImage: "url(" + p.image + ")" }}><span>{String(i + 1).padStart(2, "0")}</span></div><div className="thumb-label"><span>{p.label}</span><small>{i === 0 ? "Front cover" : "Editorial page"}</small></div></button>)}</div>
+          <div className="page-list">{pages.map((p, i) => <button key={p.id} onClick={() => changePage(i)} className={"page-thumb " + (active === i ? "selected" : "")}><div className="thumb-image" style={{ backgroundImage: "url(" + p.background.src + ")" }}><span>{String(i + 1).padStart(2, "0")}</span></div><div className="thumb-label"><span>{p.label}</span><small>{i === 0 ? "Front cover" : "Editorial page"}</small></div></button>)}</div>
           <button className="add-page" onClick={addPage}><FilePlus2 size={16}/> Add a page</button>
           <div className="panel-foot"><span>PERSONAL EDITION</span><span>{String(pages.length).padStart(2,"0")} PAGES</span></div>
         </section>
