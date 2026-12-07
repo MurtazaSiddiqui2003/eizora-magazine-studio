@@ -12,6 +12,7 @@ type TextLayer = {
   id: string; name: string; content: string; font: string; size: number;
   color: string; weight: number; lineHeight: number; letterSpacing: number;
   align: "left" | "center" | "right"; opacity: number;
+  x: number; y: number; width: number; height: number; rotation: number;
 };
 type ImageLayer = {
   id: string; name: string; src: string; x: number; y: number;
@@ -20,15 +21,16 @@ type ImageLayer = {
   visible: boolean;
 };
 type PageBackground = { src: string; zoom: number; x: number; y: number; brightness: number; overlay: number };
-type PageItem = { id: number; label: string; image: string; kind: string; background: PageBackground; layers: TextLayer[]; images: ImageLayer[] };
+type PageSplit = { enabled: boolean; direction: "vertical" | "horizontal"; ratio: number; gap: number; dividerColor: string };
+type PageItem = { id: number; label: string; image: string; kind: string; background: PageBackground; split: PageSplit; layers: TextLayer[]; images: ImageLayer[] };
 type Selection = { type: "text" | "image"; id: string };
 
 const makeLayer = (id: string, name: string, content: string, size: number, font: string, color: string): TextLayer => ({
   id, name, content, size, font, color, weight: 500, lineHeight: 1.05,
-  letterSpacing: -0.03, align: "left", opacity: 1
+  letterSpacing: -0.03, align: "left", opacity: 1, x: 8, y: size > 30 ? 53 : 77, width: 84, height: size > 30 ? 24 : 13, rotation: 0
 });
 const makePage = (id: number, label: string, image: string, kind: string, title: string, subtitle: string): PageItem => ({
-  id, label, image, kind, background: { src: image, zoom: 100, x: 50, y: 28, brightness: 100, overlay: 24 }, images: [], layers: [
+  id, label, image, kind, background: { src: image, zoom: 100, x: 50, y: 28, brightness: 100, overlay: 24 }, split: { enabled: false, direction: "vertical", ratio: 50, gap: 8, dividerColor: "#f7f1e9" }, images: [], layers: [
     makeLayer(label.toLowerCase().replaceAll(" ", "-") + "-title", "Headline", title, 54, "Playfair Display", "#f7f1e9"),
     makeLayer(label.toLowerCase().replaceAll(" ", "-") + "-subtitle", "Supporting text", subtitle, 13, "DM Sans", "#eee4d8")
   ]
@@ -53,6 +55,7 @@ export default function Home() {
   const [uploadError, setUploadError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const backgroundInput = useRef<HTMLInputElement>(null);
+  const textPointerRef = useRef<{ id: string; mode: "drag" | "resize"; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null);
   const pointerRef = useRef<{ id: string; mode: "drag" | "resize"; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null);
   const page = pages[active];
   const selectedText = selection.type === "text" ? page.layers.find(layer => layer.id === selection.id) : undefined;
@@ -62,6 +65,7 @@ export default function Home() {
   const updateText = (id: string, patch: Partial<TextLayer>) => setPages(old => old.map((p, i) => i === active ? { ...p, layers: p.layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer) } : p));
   const updateImage = (id: string, patch: Partial<ImageLayer>) => setPages(old => old.map((p, i) => i === active ? { ...p, images: p.images.map(layer => layer.id === id ? { ...layer, ...patch } : layer) } : p));
   const updateBackground = (patch: Partial<PageBackground>) => setPages(old => old.map((p, i) => i === active ? { ...p, background: { ...p.background, ...patch } } : p));
+  const updateSplit = (patch: Partial<PageSplit>) => setPages(old => old.map((p, i) => i === active ? { ...p, split: { ...p.split, ...patch } } : p));
   const updateSelectedText = (patch: Partial<TextLayer>) => selectedText && updateText(selectedText.id, patch);
   const updateSelectedImage = (patch: Partial<ImageLayer>) => selectedImage && updateImage(selectedImage.id, patch);
 
@@ -162,6 +166,19 @@ export default function Home() {
       updateImage(start.id, { width: Math.max(10, Math.min(95, start.width + dx)), height: Math.max(8, Math.min(85, start.height + dy)) });
     }
   };
+  const startTextPointer = (event: React.PointerEvent<HTMLElement>, layer: TextLayer, mode: "drag" | "resize") => {
+    event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId);
+    textPointerRef.current = { id: layer.id, mode, startX: event.clientX, startY: event.clientY, x: layer.x, y: layer.y, width: layer.width, height: layer.height };
+    setSelection({ type: "text", id: layer.id });
+  };
+  const moveTextPointer = (event: React.PointerEvent<HTMLElement>) => {
+    const start = textPointerRef.current; if (!start) return;
+    const rect = event.currentTarget.closest(".magazine-page")?.getBoundingClientRect(); if (!rect) return;
+    const dx = ((event.clientX - start.startX) / rect.width) * 100;
+    const dy = ((event.clientY - start.startY) / rect.height) * 100;
+    if (start.mode === "drag") updateText(start.id, { x: Math.max(0, Math.min(100 - start.width, start.x + dx)), y: Math.max(0, Math.min(100 - start.height, start.y + dy)) });
+    else updateText(start.id, { width: Math.max(12, Math.min(96, start.width + dx)), height: Math.max(5, Math.min(60, start.height + dy)) });
+  };
   const changePage = (index: number) => {
     const next = pages[index];
     setActive(index);
@@ -201,14 +218,15 @@ export default function Home() {
             <div className={"magazine-page " + borderClass} style={{ backgroundColor: "#26221d" }}>
               <div className="page-background" style={{ backgroundImage: "url(" + page.background.src + ")", backgroundPosition: page.background.x + "% " + page.background.y + "%", transform: "scale(" + page.background.zoom / 100 + ")", filter: "brightness(" + page.background.brightness + "%)" }}/>
               <div className="page-background-overlay" style={{ background: "linear-gradient(180deg, rgba(13,13,13," + page.background.overlay / 100 * 0.35 + ") 0%, rgba(13,13,13," + page.background.overlay / 100 * 0.55 + ") 42%, rgba(13,13,13," + Math.min(0.95, page.background.overlay / 100 + 0.25) + ") 100%)" }}/>
+              {page.split.enabled && <div className={"split-layout split-" + page.split.direction} style={{ gap: page.split.gap + "px", "--split-ratio": page.split.ratio + "%", "--split-divider": page.split.dividerColor } as React.CSSProperties}><div className="split-panel split-panel-one" style={{ backgroundImage: "url(" + page.background.src + ")" }}/><div className="split-divider"/><div className="split-panel split-panel-two" style={{ backgroundImage: "url(" + page.background.src + ")" }}/></div>}
               <div className="page-topline"><span>THE PERSONAL EDITION</span><span>VOL. 01 — 2026</span></div>
               {page.images.map((layer, index) => layer.visible && <button type="button" key={layer.id} aria-label={"Select image " + layer.name} onPointerDown={e => startImagePointer(e, layer, "drag")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }} onClick={() => setSelection({ type: "image", id: layer.id })} className={"canvas-image-layer " + (selection.type === "image" && selection.id === layer.id ? "image-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", opacity: layer.opacity / 100, zIndex: 3 + index, borderRadius: layer.radius + "px", border: layer.border === "none" ? "none" : "1px solid " + layer.border, filter: "brightness(" + layer.brightness + "%) contrast(" + layer.contrast + "%) saturate(" + layer.saturation + "%)" }}><img src={layer.src} alt={layer.name} draggable={false} style={{ transform: "scale(" + layer.zoom / 100 + ")", objectPosition: layer.cropX + "% " + layer.cropY + "%" }}/><span className="image-layer-tag"><ImageIcon size={10}/> {layer.name}</span>{selection.type === "image" && selection.id === layer.id && <span className="image-resize-handle" aria-label="Resize image" onPointerDown={e => startImagePointer(e, layer, "resize")} onPointerMove={moveImagePointer} onPointerUp={() => { pointerRef.current = null; }} onPointerCancel={() => { pointerRef.current = null; }}/>}</button>)}
               <div className="cover-copy">
                 <div className="cover-kicker" style={{ color: accent }}>A COLLECTION, JUST FOR YOU</div>
-                {page.layers.map(layer => <textarea key={layer.id} aria-label={layer.name} className={"canvas-text-layer " + (selection.type === "text" && selection.id === layer.id ? "text-selected" : "")} value={layer.content} onFocus={() => setSelection({ type: "text", id: layer.id })} onChange={e => updateText(layer.id, { content: e.target.value })} style={{ fontFamily: layer.font, fontSize: layer.size, color: layer.color, fontWeight: layer.weight, lineHeight: layer.lineHeight, letterSpacing: layer.letterSpacing + "em", textAlign: layer.align, opacity: layer.opacity }} />)}
                 <div className="cover-rule" style={{ background: accent }} />
                 <span className="cover-footer">ISSUE NO. 01 <b>✳</b> MADE WITH LOVE</span>
               </div>
+              {page.layers.map(layer => <div key={layer.id} className={"text-layer-wrap " + (selection.type === "text" && selection.id === layer.id ? "text-wrap-selected" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", height: layer.height + "%", transform: "rotate(" + layer.rotation + "deg)", zIndex: selection.type === "text" && selection.id === layer.id ? 8 : 5 }} onPointerMove={moveTextPointer} onPointerUp={() => { textPointerRef.current = null; }} onPointerCancel={() => { textPointerRef.current = null; }}><button type="button" className="text-drag-grip" aria-label={"Move " + layer.name} onPointerDown={e => startTextPointer(e, layer, "drag")}><Move size={11}/></button><textarea aria-label={layer.name} className="canvas-text-layer" value={layer.content} onFocus={() => setSelection({ type: "text", id: layer.id })} onChange={e => updateText(layer.id, { content: e.target.value })} style={{ fontFamily: layer.font, fontSize: layer.size, color: layer.color, fontWeight: layer.weight, lineHeight: layer.lineHeight, letterSpacing: layer.letterSpacing + "em", textAlign: layer.align, opacity: layer.opacity }} />{selection.type === "text" && selection.id === layer.id && <button type="button" className="text-resize-handle" aria-label="Resize text box" onPointerDown={e => startTextPointer(e, layer, "resize")}/>}</div>)}
               <div className="page-corner">E.</div>
             </div>
           </div>
@@ -230,6 +248,8 @@ export default function Home() {
               <div className="control-group"><div className="control-title"><label>BRIGHTNESS</label><b>{page.background.brightness}%</b></div><input type="range" min="40" max="160" value={page.background.brightness} onChange={e => updateBackground({ brightness: Number(e.target.value) })}/></div>
               <div className="control-group"><div className="control-title"><label>DARK OVERLAY</label><b>{page.background.overlay}%</b></div><input type="range" min="0" max="90" value={page.background.overlay} onChange={e => updateBackground({ overlay: Number(e.target.value) })}/></div>
             </div>
+
+            <div className="split-controls"><div className="control-title"><label>MAGAZINE SPLIT SCREEN</label><span>EDITORIAL LAYOUT</span></div><button className={"split-toggle " + (page.split.enabled ? "chosen" : "")} onClick={() => updateSplit({ enabled: !page.split.enabled })}>{page.split.enabled ? "Disable split layout" : "Enable split layout"}</button>{page.split.enabled && <><div className="control-group"><div className="control-title"><label>DIVISION</label></div><div className="align-options"><button className={page.split.direction === "vertical" ? "chosen" : ""} onClick={() => updateSplit({ direction: "vertical" })}>Vertical</button><button className={page.split.direction === "horizontal" ? "chosen" : ""} onClick={() => updateSplit({ direction: "horizontal" })}>Horizontal</button></div></div><div className="control-group"><div className="control-title"><label>PANEL PROPORTION</label><b>{page.split.ratio}/{100-page.split.ratio}</b></div><input type="range" min="25" max="75" value={page.split.ratio} onChange={e => updateSplit({ ratio: Number(e.target.value) })}/></div><div className="control-group"><div className="control-title"><label>GUTTER</label><b>{page.split.gap}px</b></div><input type="range" min="0" max="24" value={page.split.gap} onChange={e => updateSplit({ gap: Number(e.target.value) })}/></div><div className="control-group"><div className="control-title"><label>DIVIDER COLOUR</label></div><div className="color-row"><label className="color-picker"><input type="color" value={page.split.dividerColor} onChange={e => updateSplit({ dividerColor: e.target.value })}/><span style={{ background: page.split.dividerColor }}/></label><code>{page.split.dividerColor}</code></div></div></>}</div>
 
             <div className="layer-stack"><div className="control-title"><label>PAGE LAYERS</label><span>{page.layers.length + page.images.length} TOTAL</span></div>
               {[...page.images.map(layer => ({ type: "image" as const, id: layer.id, name: layer.name })), ...page.layers.map(layer => ({ type: "text" as const, id: layer.id, name: layer.name }))].map(layer => <button key={layer.id} className={"stack-row " + (selection.id === layer.id ? "chosen" : "")} onClick={() => setSelection({ type: layer.type, id: layer.id })}><span>{layer.type === "image" ? <ImageIcon size={12}/> : <Type size={12}/>}</span>{layer.name}<small>{layer.type}</small></button>)}
@@ -261,6 +281,8 @@ export default function Home() {
               <div className="control-group"><div className="control-title"><label>ALIGNMENT</label></div><div className="align-options"><button className={selectedText.align === "left" ? "chosen" : ""} onClick={() => updateSelectedText({ align: "left" })}><AlignLeft size={15}/></button><button className={selectedText.align === "center" ? "chosen" : ""} onClick={() => updateSelectedText({ align: "center" })}><AlignCenter size={15}/></button><button className={selectedText.align === "right" ? "chosen" : ""} onClick={() => updateSelectedText({ align: "right" })}><AlignRight size={15}/></button></div></div>
               <div className="control-group"><div className="control-title"><label>TEXT COLOUR</label><span>PER LAYER</span></div><div className="color-row"><label className="color-picker"><input type="color" value={selectedText.color} onChange={e => updateSelectedText({ color: e.target.value })}/><span style={{ background: selectedText.color }}/></label><code>{selectedText.color}</code><div className="swatches">{["#f7f1e9","#191919","#d5a77c","#d8b5c1"].map(c => <button key={c} style={{ background: c }} onClick={() => updateSelectedText({ color: c })}/>)}</div></div></div>
               <div className="control-group"><div className="control-title"><label>OPACITY</label><b>{Math.round(selectedText.opacity * 100)}%</b></div><input type="range" min="0.1" max="1" step="0.05" value={selectedText.opacity} onChange={e => updateSelectedText({ opacity: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>ROTATION</label><b>{selectedText.rotation}°</b></div><input type="range" min="-180" max="180" value={selectedText.rotation} onChange={e => updateSelectedText({ rotation: Number(e.target.value) })}/></div>
+              <div className="control-group"><div className="control-title"><label>TEXT BOX WIDTH</label><b>{selectedText.width}%</b></div><input type="range" min="12" max="96" value={selectedText.width} onChange={e => updateSelectedText({ width: Number(e.target.value) })}/></div>
             </> : null}
             <div className="control-group"><div className="control-title"><label>PAGE FRAME</label><span>PAGE DECORATION</span></div><div className="border-options">{borderOptions.map(b => <button key={b} className={border === b ? "chosen" : ""} onClick={() => setBorder(b)}>{b}</button>)}</div></div>
             <div className="control-group"><div className="control-title"><label>ACCENT COLOUR</label><span>MAGAZINE DETAIL</span></div><div className="color-row"><label className="color-picker"><input type="color" value={accent} onChange={e => setAccent(e.target.value)}/><span style={{ background: accent }}/></label><code>{accent}</code></div></div>
