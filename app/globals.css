@@ -87,3 +87,8 @@ button{cursor:pointer}
 .split-toggle{width:100%;padding:9px;border:1px solid #514536;background:#30271f;color:#e0c09e;border-radius:5px;font-size:9px}
 .split-toggle.chosen{background:#453525;border-color:#c39a72;color:#fff0df}
 @media(max-width:760px){.split-controls{margin-top:15px}.text-drag-grip{top:-17px}}
+
+.split-vertical{grid-template-columns:minmax(0,var(--split-ratio)) var(--split-gap) minmax(0,1fr);grid-template-rows:1fr}
+.split-horizontal{grid-template-columns:1fr;grid-template-rows:minmax(0,var(--split-ratio)) var(--split-gap) minmax(0,1fr)}
+.split-panel{background-size:cover!important;background-position:center!important}
+.split-hint{margin:8px 0 12px;color:#a69b8c;font-size:9px;line-height:1.5}
