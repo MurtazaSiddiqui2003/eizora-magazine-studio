@@ -194,7 +194,7 @@ export default function Home() {
       window.alert("Please allow pop-ups for this site, then try Export again.");
       return;
     }
-    const pagesHtml = pages.map((p, pageIndex) => {
+    const pagesHtml = pages.map(p => {
       const borderStyle = border === "None" ? "" : border === "Double line"
         ? "outline:1px solid " + accent + ";outline-offset:4px;"
         : border === "Inset frame" ? "inset:23px;" : border === "Soft corners"
