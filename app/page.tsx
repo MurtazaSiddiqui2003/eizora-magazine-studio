@@ -45,6 +45,9 @@ const initialPages: PageItem[] = [
 const fontOptions = ["Playfair Display", "DM Sans", "Cormorant Garamond", "Bodoni Moda", "Georgia", "Arial"];
 const borderOptions = ["None", "Fine line", "Double line", "Inset frame", "Soft corners"];
 
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
+
+
 export default function Home() {
   const [pages, setPages] = useState(initialPages);
   const [active, setActive] = useState(0);
@@ -184,6 +187,35 @@ export default function Home() {
     setActive(index);
     setSelection(next.images.length ? { type: "image", id: next.images[0].id } : { type: "text", id: next.layers[0]?.id ?? "" });
   };
+
+  const exportMagazine = () => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      window.alert("Please allow pop-ups for this site, then try Export again.");
+      return;
+    }
+    const pagesHtml = pages.map((p, pageIndex) => {
+      const borderStyle = border === "None" ? "" : border === "Double line"
+        ? "outline:1px solid " + accent + ";outline-offset:4px;"
+        : border === "Inset frame" ? "inset:23px;" : border === "Soft corners"
+        ? "border-radius:12px;" : "";
+      const borderMarkup = border === "None" ? "" : '<div class="page-frame" style="border:1px solid ' + escapeHtml(accent) + ';' + borderStyle + '"></div>';
+      const splitMarkup = p.split.enabled
+        ? '<div class="split ' + p.split.direction + '" style="--ratio:' + p.split.ratio + '%;--gap:' + p.split.gap + 'px;--divider:' + escapeHtml(p.split.dividerColor) + '"><div style="background-image:url(&quot;' + escapeHtml(p.images[0]?.visible ? p.images[0].src : p.background.src) + '&quot;)"></div><i></i><div style="background-image:url(&quot;' + escapeHtml(p.images[1]?.visible ? p.images[1].src : p.background.src) + '&quot;)"></div></div>'
+        : "";
+      const imagesMarkup = p.images.filter((layer,index) => layer.visible && !(p.split.enabled && index < 2)).map(layer =>
+        '<div class="photo" style="left:' + layer.x + '%;top:' + layer.y + '%;width:' + layer.width + '%;height:' + layer.height + '%;opacity:' + layer.opacity / 100 + ';border-radius:' + layer.radius + 'px;border:' + (layer.border === "none" ? "0" : "1px solid " + escapeHtml(layer.border)) + ';filter:brightness(' + layer.brightness + '%) contrast(' + layer.contrast + '%) saturate(' + layer.saturation + '%)"><img src="' + escapeHtml(layer.src) + '" style="object-position:' + layer.cropX + '% ' + layer.cropY + '%;transform:scale(' + layer.zoom / 100 + ')"></div>'
+      ).join("");
+      const textMarkup = p.layers.map(layer =>
+        '<div class="copy" style="left:' + layer.x + '%;top:' + layer.y + '%;width:' + layer.width + '%;height:' + layer.height + '%;transform:rotate(' + layer.rotation + 'deg);font-family:' + escapeHtml(layer.font) + ';font-size:' + layer.size + 'px;font-weight:' + layer.weight + ';line-height:' + layer.lineHeight + ';letter-spacing:' + layer.letterSpacing + 'em;text-align:' + layer.align + ';color:' + escapeHtml(layer.color) + ';opacity:' + layer.opacity + '">' + escapeHtml(layer.content).replace(/\n/g,"<br>") + '</div>'
+      ).join("");
+      return '<section class="print-page"><div class="background" style="background-image:url(&quot;' + escapeHtml(p.background.src) + '&quot;);background-position:' + p.background.x + '% ' + p.background.y + '%;transform:scale(' + p.background.zoom / 100 + ');filter:brightness(' + p.background.brightness + '%)"></div><div class="overlay" style="background:linear-gradient(180deg,rgba(13,13,13,' + p.background.overlay / 100 * .35 + '),rgba(13,13,13,' + Math.min(.95,p.background.overlay / 100 + .25) + '))"></div>' + splitMarkup + '<div class="topline"><span>THE PERSONAL EDITION</span><span>VOL. 01 — 2026</span></div>' + imagesMarkup + '<div class="cover-meta"><span style="color:' + escapeHtml(accent) + '">A COLLECTION, JUST FOR YOU</span><i style="background:' + escapeHtml(accent) + '"></i><small>ISSUE NO. 01　✳　MADE WITH LOVE</small></div>' + textMarkup + '<div class="corner">E.</div>' + borderMarkup + '</section>';
+    }).join("");
+    printWindow.document.open();
+    printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Eizora Magazine</title><link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}.print-page{position:relative;width:6in;height:9in;overflow:hidden;isolation:isolate;page-break-after:always;break-after:page;background:#26221d;color:#fff;padding:25px 27px}.print-page:last-child{page-break-after:auto;break-after:auto}.background,.overlay,.split{position:absolute;inset:0;pointer-events:none}.background{z-index:0;background-size:cover;background-repeat:no-repeat;transform-origin:center}.overlay{z-index:1}.split{z-index:2;display:grid;overflow:hidden}.split.vertical{grid-template-columns:minmax(0,var(--ratio)) var(--gap) minmax(0,1fr)}.split.horizontal{grid-template-rows:minmax(0,var(--ratio)) var(--gap) minmax(0,1fr)}.split>div{background-size:cover;background-position:center}.split i{background:var(--divider)}.topline{position:absolute;z-index:3;top:25px;left:27px;right:27px;display:flex;justify-content:space-between;font:7px 'DM Sans',sans-serif;letter-spacing:.17em;color:#fffa}.photo{position:absolute;z-index:4;overflow:hidden}.photo img{width:100%;height:100%;object-fit:cover}.copy{position:absolute;z-index:5;white-space:pre-wrap;overflow-wrap:anywhere}.cover-meta{position:absolute;z-index:3;left:32px;bottom:28px;font:700 8px 'DM Sans',sans-serif;letter-spacing:.2em}.cover-meta i{display:block;width:42px;height:1px;margin:13px 0}.cover-meta small{font-size:7px;color:#fffa}.corner{position:absolute;z-index:3;right:28px;bottom:25px;font:22px 'Cormorant Garamond',serif;color:#fffa}.page-frame{position:absolute;z-index:8;inset:13px;pointer-events:none}@page{size:6in 9in;margin:0}@media screen{body{background:#333;padding:24px}.print-page{margin:0 auto 24px;box-shadow:0 8px 30px #0005}}@media print{html,body{width:6in;margin:0}.print-page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>' + pagesHtml + '<script>window.addEventListener("load",async()=>{try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;await Promise.all(Array.from(document.images).map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve})));setTimeout(()=>window.print(),350)}catch(e){window.print()}});</script></body></html>');
+    printWindow.document.close();
+  };
+
   const borderClass = border === "None" ? "border-none" : border === "Double line" ? "border-double" : border === "Inset frame" ? "border-inset" : border === "Soft corners" ? "border-soft" : "border-fine";
   const previewStyle = useMemo(() => ({ "--accent": accent }) as React.CSSProperties, [accent]);
 
@@ -192,7 +224,7 @@ export default function Home() {
       <header className="topbar">
         <div className="brand-lockup"><div className="brand-mark">e.</div><div><strong>eizora</strong><span>MAGAZINE STUDIO</span></div></div>
         <div className="top-center"><span className="save-dot" /> Local workspace <span className="top-divider" /> <span className="project-name">Untitled magazine <ChevronDown size={13}/></span></div>
-        <div className="top-actions"><button className="icon-button" aria-label="Preview"><Eye size={17}/></button><button className="share-button" title="Export will be available in a later milestone"><Download size={15}/> Export</button><button className="profile">M</button></div>
+        <div className="top-actions"><button className="icon-button" aria-label="Preview"><Eye size={17}/></button><button className="share-button" onClick={exportMagazine} title="Export all pages as a PDF"><Download size={15}/> Export</button><button className="profile">M</button></div>
       </header>
 
       <div className="workspace">
